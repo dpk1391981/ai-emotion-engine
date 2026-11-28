@@ -1,0 +1,367 @@
+<title>AEE Flow</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a technical explainer for the person building and running AEE
+   IDEA a signal trace: one camera frame's route to the engine and back to the android's face
+   PICTURE U-shaped flow diagram: browser zone vs engine zone, the fast reflex path in claret
+   COLOUR pale pink ground, near-black ink, teal for the browser side, claret for the fast path
+   TYPE Libre Franklin 800 + Libre Franklin
+   LAYOUT laptop: title left, three figures right, diagram full width; phone: title, figures, tall diagram */
+:root{color-scheme:light dark;--bg:light-dark(#ffe3dc,#1c1512);--ink:light-dark(#1a1817,#f4e7e2);--mut:light-dark(#5b4e49,#bcaaa3);--teal:light-dark(#0d7680,#53b9c1);--hot:light-dark(#990f3d,#ff7096);--card:light-dark(#fff7f4,#271d19);--line:light-dark(#d8b5aa,#4b3a33)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Libre Franklin",system-ui,sans-serif;margin:0;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.band+.band{padding-top:0}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(32px,4.4vw,50px);line-height:1.05;letter-spacing:-.02em;margin:0 0 14px;max-width:18ch}
+h2{font-weight:800;font-size:clamp(22px,2.4vw,28px);line-height:1.1;letter-spacing:-.01em;margin:0 0 16px}
+p{margin:0 0 12px}
+.lede{font-size:17px;max-width:62ch}
+.status{font-size:14px;font-weight:600;color:var(--teal);margin-top:6px}
+.mt{margin-top:28px}
+.head{display:grid;gap:24px;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:end}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;border-top:2px solid var(--ink);padding-top:14px}
+.fig-n{font-weight:800;font-size:clamp(28px,3vw,40px);line-height:1;color:var(--hot);white-space:nowrap}
+.fig-l{font-size:13px;color:var(--mut);margin-top:6px;line-height:1.35}
+figure{margin:28px 0 0}
+.flow{display:block;width:100%;height:auto;color:var(--ink)}
+.flow.tall{display:none;max-width:440px;margin:0 auto}
+.flow text{font-family:"Libre Franklin",system-ui,sans-serif;fill:currentColor}
+.flow .zb{fill:color-mix(in srgb,var(--teal) 11%,var(--bg))}
+.flow .ze{fill:color-mix(in srgb,var(--ink) 6%,var(--bg))}
+.flow .zt{font-weight:700;font-size:15px}
+.flow .box>rect{fill:var(--card);stroke:var(--line);stroke-width:1.2}
+.flow .box.hot>rect{stroke:var(--hot);stroke-width:2.4}
+.flow .sub>rect{fill:color-mix(in srgb,var(--ink) 4%,var(--card));stroke:var(--line)}
+.flow .bt{font-weight:700;font-size:15px}
+.flow .st{font-weight:700;font-size:13.5px}
+.flow .bl{font-size:12.5px;fill:var(--mut)}
+.flow .ar{fill:none;stroke:currentColor;stroke-width:1.6}
+.flow .ar.hot{stroke:var(--hot);stroke-width:2.6}
+.flow .al{font-size:12px;fill:var(--mut)}
+.flow .al.hot{fill:var(--hot);font-weight:700;font-size:13px}
+.flow .halo{paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round}
+.flow .bline{stroke:var(--mut);stroke-width:1.2;stroke-dasharray:5 5}
+.flow .bnd{font-size:13px;font-weight:700}
+.flow .mk{fill:currentColor}
+.flow .mk.hot{fill:var(--hot)}
+.flow .glyph{fill:color-mix(in srgb,var(--hot) 12%,var(--card));stroke:currentColor;stroke-width:1.6}
+.flow .dot{fill:currentColor}
+figcaption{font-size:14px;color:var(--mut);margin-top:12px;max-width:85ch}
+.two{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:start}
+.two.lean{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.wf{display:grid;gap:10px;margin-top:6px}
+.wf-row{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) minmax(0,12em);gap:12px;align-items:center}
+.wf-l{font-weight:600;font-size:15px}
+.wf-t{position:relative;height:22px;border-radius:4px;background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.wf-t::after{content:"";position:absolute;left:21.25%;top:-6px;bottom:-6px;border-left:2px dashed var(--hot)}
+.wf-s{position:absolute;top:0;bottom:0;border-radius:4px}
+.wf-v{font-size:14px;color:var(--mut);line-height:1.3}
+.wf-mark{position:relative;height:20px;font-size:13px;font-weight:700;color:var(--hot)}
+.wf-mark span,.wf-ticks span{position:absolute;white-space:nowrap}
+.wf-mark span{left:21.25%;transform:translateX(-50%)}
+.wf-ticks{position:relative;height:18px;font-size:12px;color:var(--mut)}
+.c-ink{background:var(--ink)}.c-hot{background:var(--hot)}.c-teal{background:var(--teal)}.c-mood{background:color-mix(in srgb,var(--teal) 35%,transparent);border-left:3px solid var(--teal);border-right:3px solid var(--teal)}
+.note{font-size:13px;color:var(--mut);margin-top:16px}
+.turn{list-style:none;margin:8px 0 18px;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px;counter-reset:turn}
+.turn li{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;font-size:14px;line-height:1.4}
+.turn li span:last-child{color:var(--mut)}
+.turn-t{align-self:flex-start;font-size:12px;font-weight:700;color:var(--hot);background:color-mix(in srgb,var(--hot) 10%,transparent);border-radius:999px;padding:2px 8px;white-space:nowrap}
+.models{font-size:14px}
+.models td:first-child{width:auto}
+.models tr.hl td{background:color-mix(in srgb,var(--hot) 8%,transparent)}
+.callout{border-left:4px solid var(--hot);background:color-mix(in srgb,var(--hot) 7%,transparent);padding:12px 16px;border-radius:0 10px 10px 0;max-width:90ch;margin:0}
+ol.steps{margin:0;padding-left:1.3em}
+ol.steps li{margin-bottom:14px;padding-left:4px}
+code{font:14px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:color-mix(in srgb,var(--ink) 8%,transparent);padding:1px 6px;border-radius:5px;white-space:nowrap}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:8px 12px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:600}
+td:first-child{font-weight:600;width:42%}
+td code{white-space:normal;overflow-wrap:anywhere;font-size:13px}
+.scroll{overflow-x:auto}
+@media(max-width:1079px){.flow.wide{display:none}.flow.tall{display:block}}
+@media(max-width:860px){.head,.two,.two.lean{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.wf-row{grid-template-columns:minmax(0,1fr);gap:4px}.wf-row>.blank{display:none}.wf-l{font-size:14px}table{font-size:13px}th,td{padding:6px 8px 6px 0}}
+</style>
+
+<div class="band">
+  <div class="wrap">
+    <div class="head">
+      <div>
+        <h1>From your face to its face in about 0.2 seconds</h1>
+        <p class="lede">Video and sound never leave your browser: they become numbers there. The local engine answers 30 times a second with a face to show, plus gestures and spoken words when you wave, when you speak, or when it notices something. With your consent it hears your words, understands what they mean, and answers out loud.</p>
+        <p class="status">Working on 26 Nov 2026: all 142 engine tests pass, and face tracking, the emotion CNN, gestures, voice tone, conversation, speech and lip sync were checked live in Chrome.</p>
+      </div>
+      <div class="figs">
+        <div><div class="fig-n">0.2 s</div><div class="fig-l">your expression to its reaction</div></div>
+        <div><div class="fig-n">0</div><div class="fig-l">video or audio sent anywhere</div></div>
+        <div><div class="fig-n">30/s</div><div class="fig-l">face updates from the engine</div></div>
+      </div>
+    </div>
+
+    <figure>
+      <svg class="flow wide" viewBox="0 0 1120 610" role="img" aria-label="Camera frames go to a face model and a hand model, and microphone sound to a voice analyser, all in the browser. Only numbers cross a local WebSocket to the engine. Perception feeds a fast reflex, a slow emotion engine and check-ins that ask questions. The planner sends face targets, gestures and a locally made voice clip back to the android avatar, which you see react in about 0.2 seconds.">
+        <defs>
+          <marker id="aw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="awh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="mk hot" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <text class="bnd" x="560" y="18" text-anchor="middle">local WebSocket</text>
+        <text class="al" x="560" y="36" text-anchor="middle">numbers only, no video or audio</text>
+        <rect class="zb" x="8" y="48" width="516" height="552" rx="14"/>
+        <rect class="ze" x="596" y="48" width="516" height="552" rx="14"/>
+        <line class="bline" x1="560" y1="48" x2="560" y2="600"/>
+        <text class="zt" x="28" y="78">In your browser</text>
+        <text class="zt" x="616" y="78">In the engine (Python, on 127.0.0.1)</text>
+
+        <g class="box" transform="translate(28 96)"><rect width="180" height="92" rx="10"/><text class="bt" x="16" y="28">You + camera + mic</text><text class="bl" x="16" y="50">video and sound stay</text><text class="bl" x="16" y="68">in the browser</text></g>
+        <g class="box" transform="translate(262 88)"><rect width="242" height="74" rx="10"/><text class="bt" x="16" y="27">Face model (GPU)</text><text class="bl" x="16" y="47">478 points, 52 movements</text><text class="bl" x="16" y="64">+ face snapshot 6/s</text></g>
+        <g class="box" transform="translate(262 180)"><rect width="242" height="74" rx="10"/><text class="bt" x="16" y="27">Hand model (GPU)</text><text class="bl" x="16" y="47">21 points per hand + sign</text><text class="bl" x="16" y="64">15 times per second</text></g>
+        <path class="ar" d="M208 142H230M230 126V309"/>
+        <path class="ar" d="M230 126H258" marker-end="url(#aw)"/>
+        <path class="ar" d="M230 217H258" marker-end="url(#aw)"/>
+        <path class="ar" d="M230 309H258" marker-end="url(#aw)"/>
+        <g class="box" transform="translate(262 272)"><rect width="242" height="74" rx="10"/><text class="bt" x="16" y="27">Voice analysis</text><text class="bl" x="16" y="47">pitch, loudness, rhythm</text><text class="bl" x="16" y="64">+ your words, if you allow</text></g>
+        <path class="ar" d="M504 309H545V250H612" marker-end="url(#aw)"/>
+        <text class="al halo" x="560" y="242" text-anchor="middle">voice 10/s</text>
+
+        <path class="ar" d="M504 125H612" marker-end="url(#aw)"/>
+        <path class="ar" d="M504 217H612" marker-end="url(#aw)"/>
+        <text class="al halo" x="560" y="117" text-anchor="middle">face 30/s</text>
+        <text class="al halo" x="560" y="209" text-anchor="middle">hands 15/s</text>
+
+        <g class="box" transform="translate(616 88)"><rect width="476" height="196" rx="10"/><text class="bt" x="16" y="28">Perception</text>
+          <g class="sub" transform="translate(16 44)"><rect width="140" height="88" rx="8"/><text class="st" x="12" y="22">Quality</text><text class="bl" x="12" y="44">head angle</text><text class="bl" x="12" y="61">face size</text><text class="bl" x="12" y="78">steady tracking</text></g>
+          <g class="sub" transform="translate(168 44)"><rect width="140" height="88" rx="8"/><text class="st" x="12" y="22">Expression</text><text class="bl" x="12" y="44">EmotionNet CNN</text><text class="bl" x="12" y="61">+ FACS rules</text><text class="bl" x="12" y="78">8 emotions</text></g>
+          <g class="sub" transform="translate(320 44)"><rect width="140" height="88" rx="8"/><text class="st" x="12" y="22">Gestures</text><text class="bl" x="12" y="44">wave, nod,</text><text class="bl" x="12" y="61">head shake,</text><text class="bl" x="12" y="78">thumbs, peace</text></g>
+          <g class="sub" transform="translate(16 144)"><rect width="444" height="40" rx="8"/><text class="st" x="12" y="25">Voice tone</text><text class="bl" x="96" y="25">calm, raised, soft, laughing + fused with face</text></g>
+        </g>
+
+        <path class="ar hot" d="M690 284V322" marker-end="url(#awh)"/>
+        <text class="al hot" x="699" y="309">instantly</text>
+        <path class="ar" d="M855 284V322" marker-end="url(#aw)"/>
+        <text class="al" x="864" y="309">over time</text>
+        <path class="ar" d="M1019 284V322" marker-end="url(#aw)"/>
+        <text class="al" x="1028" y="309">words</text>
+
+        <g class="box hot" transform="translate(616 326)"><rect width="148" height="96" rx="10"/><text class="bt" x="14" y="27">Reflex (fast)</text><text class="bl" x="14" y="49">mirrors your face</text><text class="bl" x="14" y="67">26–51 ms</text></g>
+        <g class="box" transform="translate(780 326)"><rect width="150" height="96" rx="10"/><text class="bt" x="14" y="27">Emotion (slow)</text><text class="bl" x="14" y="49">7 emotions + mood</text><text class="bl" x="14" y="67">never angry back</text></g>
+        <g class="box" transform="translate(946 326)"><rect width="146" height="96" rx="10"/><text class="bt" x="14" y="27">Conversation</text><text class="bl" x="14" y="49">words + meaning</text><text class="bl" x="14" y="67">replies, check-ins</text><text class="bl" x="14" y="85">waits for pauses</text></g>
+
+        <path class="ar hot" d="M690 422V466" marker-end="url(#awh)"/>
+        <text class="al hot" x="699" y="449">quick echo</text>
+        <path class="ar" d="M855 422V466" marker-end="url(#aw)"/>
+        <text class="al" x="864" y="449">mood, gestures</text>
+        <path class="ar" d="M1019 422V466" marker-end="url(#aw)"/>
+        <text class="al" x="1028" y="449">replies</text>
+
+        <g class="box" transform="translate(616 470)"><rect width="476" height="100" rx="10"/><text class="bt" x="16" y="30">Expression planner + voice</text><text class="bl" x="16" y="54">face targets 30×/s: eyes, brows, mouth, head</text><text class="bl" x="16" y="73">speech: replies and check-ins; lips follow the audio</text></g>
+
+        <path class="ar hot" d="M616 520H508" marker-end="url(#awh)"/>
+        <text class="al hot halo" x="560" y="511" text-anchor="middle">face 30/s</text>
+        <text class="al halo" x="560" y="539" text-anchor="middle">gestures, voice</text>
+
+        <g class="box" transform="translate(28 410)"><rect width="476" height="130" rx="10"/>
+          <circle class="glyph" cx="70" cy="65" r="38"/><circle class="dot" cx="57" cy="57" r="4"/><circle class="dot" cx="83" cy="57" r="4"/><path class="ar" d="M54 76Q70 90 86 76"/>
+          <text class="bt" x="130" y="36">Android avatar</text><text class="bl" x="130" y="58">springs to its targets 60×/s</text><text class="bl" x="130" y="76">blinks, follows your eyes</text><text class="bl" x="130" y="94">waves, nods; lips follow its voice</text>
+        </g>
+
+        <path class="ar hot" d="M112 410V192" marker-end="url(#awh)"/>
+        <text class="al hot" x="124" y="370">you see it react</text>
+        <text class="al hot" x="124" y="388">in about 0.2 s</text>
+      </svg>
+
+      <svg class="flow tall" viewBox="0 0 400 1092" role="img" aria-label="Camera frames go to a face model and a hand model, and microphone sound to a voice analyser, all in the browser. Only numbers cross a local WebSocket to the engine. Perception feeds a fast reflex, a slow emotion engine and check-ins that ask questions. The planner sends face targets, gestures and a locally made voice clip back to the android avatar, which you see react in about 0.2 seconds.">
+        <defs>
+          <marker id="at" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="ath" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="mk hot" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <rect class="zb" x="8" y="8" width="384" height="300" rx="14"/>
+        <text class="zt" x="24" y="36">In your browser</text>
+        <g class="box" transform="translate(24 52)"><rect width="352" height="60" rx="10"/><text class="bt" x="16" y="26">You + camera + mic</text><text class="bl" x="16" y="46">video and sound stay in the browser</text></g>
+        <path class="ar" d="M80 112V150" marker-end="url(#at)"/>
+        <path class="ar" d="M200 112V150" marker-end="url(#at)"/>
+        <path class="ar" d="M320 112V150" marker-end="url(#at)"/>
+        <g class="box" transform="translate(24 154)"><rect width="112" height="112" rx="10"/><text class="bt" x="12" y="26">Face</text><text class="bl" x="12" y="48">478 points</text><text class="bl" x="12" y="65">52 movements</text><text class="bl" x="12" y="82">30 per sec</text></g>
+        <g class="box" transform="translate(144 154)"><rect width="112" height="112" rx="10"/><text class="bt" x="12" y="26">Hands</text><text class="bl" x="12" y="48">21 points</text><text class="bl" x="12" y="65">hand sign</text><text class="bl" x="12" y="82">15 per sec</text></g>
+        <g class="box" transform="translate(264 154)"><rect width="112" height="112" rx="10"/><text class="bt" x="12" y="26">Voice</text><text class="bl" x="12" y="48">pitch, volume</text><text class="bl" x="12" y="65">rhythm</text><text class="bl" x="12" y="82">10 per sec</text></g>
+
+        <line class="bline" x1="8" y1="338" x2="392" y2="338"/>
+        <path class="ar" d="M80 266V404" marker-end="url(#at)"/>
+        <path class="ar" d="M200 266V404" marker-end="url(#at)"/>
+        <path class="ar" d="M320 266V404" marker-end="url(#at)"/>
+        <text class="al halo" x="88" y="298">30/s</text>
+        <text class="al halo" x="208" y="298">15/s</text>
+        <text class="al halo" x="328" y="298">10/s</text>
+        <text class="bnd halo" x="212" y="333">local WebSocket</text>
+        <text class="al halo" x="212" y="353">numbers only</text>
+
+        <rect class="ze" x="8" y="368" width="384" height="500" rx="14"/>
+        <text class="zt" x="24" y="394">In the engine (local)</text>
+        <g class="box" transform="translate(24 408)"><rect width="352" height="118" rx="10"/><text class="bt" x="16" y="26">Perception</text><text class="bl" x="16" y="48">Quality: head angle, face size</text><text class="bl" x="16" y="66">Expression: CNN + FACS, 8 kinds</text><text class="bl" x="16" y="84">Gestures: wave, nod, thumbs</text><text class="bl" x="16" y="102">Voice tone, fused with face</text></g>
+        <path class="ar hot" d="M80 526V560" marker-end="url(#ath)"/>
+        <text class="al hot" x="88" y="548">instantly</text>
+        <path class="ar" d="M200 526V560" marker-end="url(#at)"/>
+        <text class="al" x="208" y="548">over time</text>
+        <path class="ar" d="M320 526V560" marker-end="url(#at)"/>
+        <text class="al" x="328" y="548">words</text>
+        <g class="box hot" transform="translate(24 564)"><rect width="112" height="100" rx="10"/><text class="bt" x="12" y="26">Reflex</text><text class="bl" x="12" y="48">mirrors you</text><text class="bl" x="12" y="66">26–51 ms</text></g>
+        <g class="box" transform="translate(144 564)"><rect width="112" height="100" rx="10"/><text class="bt" x="12" y="26">Emotion</text><text class="bl" x="12" y="48">7 emotions</text><text class="bl" x="12" y="66">+ mood</text><text class="bl" x="12" y="84">never angry</text></g>
+        <g class="box" transform="translate(264 564)"><rect width="112" height="100" rx="10"/><text class="bt" x="12" y="26">Talk</text><text class="bl" x="12" y="48">your words</text><text class="bl" x="12" y="66">replies</text></g>
+        <path class="ar hot" d="M80 664V736" marker-end="url(#ath)"/>
+        <text class="al hot" x="88" y="704">quick echo</text>
+        <path class="ar" d="M200 664V736" marker-end="url(#at)"/>
+        <text class="al" x="208" y="704">mood</text>
+        <path class="ar" d="M320 664V736" marker-end="url(#at)"/>
+        <text class="al" x="328" y="704">replies</text>
+        <g class="box" transform="translate(24 740)"><rect width="352" height="104" rx="10"/><text class="bt" x="16" y="26">Expression planner + voice</text><text class="bl" x="16" y="48">face targets 30×/s</text><text class="bl" x="16" y="66">eyes, brows, mouth, head</text><text class="bl" x="16" y="84">voice: espeak-ng clips</text></g>
+
+        <line class="bline" x1="8" y1="896" x2="392" y2="896"/>
+        <path class="ar hot" d="M200 844V950" marker-end="url(#ath)"/>
+        <text class="al hot halo" x="212" y="884">face 30/s</text>
+        <text class="al halo" x="212" y="912">gestures, voice</text>
+
+        <rect class="zb" x="8" y="920" width="384" height="140" rx="14"/>
+        <text class="zt" x="24" y="944">Back in your browser</text>
+        <g class="box" transform="translate(24 956)"><rect width="352" height="92" rx="10"/>
+          <circle class="glyph" cx="50" cy="46" r="28"/><circle class="dot" cx="41" cy="40" r="3.5"/><circle class="dot" cx="59" cy="40" r="3.5"/><path class="ar" d="M39 55Q50 66 61 55"/>
+          <text class="bt" x="96" y="30">Android avatar</text><text class="bl" x="96" y="52">60 fps, blinks, follows you</text><text class="bl" x="96" y="70">waves; lips follow voice</text>
+        </g>
+        <text class="al hot" x="200" y="1084" text-anchor="middle">You see it react in about 0.2 s</text>
+      </svg>
+      <figcaption>One frame's journey. The engine answers three ways: a reflex that mirrors your expression straight away, a slower emotional state that sets the mood and picks gestures, and check-ins that ask what happened when it notices something. Your voice is heard as tone (raised, soft, laughing) and combined with your face. Words become a locally made voice clip, and the lips follow the sound. A frown is never mirrored as anger; it is met with concern.</figcaption>
+    </figure>
+  </div>
+</div>
+
+<div class="band">
+  <div class="wrap">
+    <h2>The AI models inside AEE</h2>
+    <p class="lede">Six neural networks do the perceiving and the talking. Four are convolutional networks (CNNs), and the main one for emotions is EmotionNet. Everything else is fast, explainable rules.</p>
+    <div class="scroll">
+      <table class="models">
+        <thead><tr><th>Model</th><th>Network</th><th>Job</th><th>Runs on</th><th>Size</th><th>Speed</th></tr></thead>
+        <tbody>
+          <tr><td>Face Landmarker <span class="muted">(MediaPipe)</span></td><td><b>CNN</b> + MLP</td><td>478 face points, 52 muscle movements, head angle</td><td>browser GPU</td><td>3.8 MB</td><td>~25 ms</td></tr>
+          <tr class="hl"><td>EmotionNet <span class="muted">(HSEmotion EfficientNet-B0)</span></td><td><b>CNN</b></td><td>8 facial expressions + valence and arousal</td><td>engine CPU</td><td>16 MB</td><td>~10 ms</td></tr>
+          <tr><td>Gesture Recognizer <span class="muted">(MediaPipe)</span></td><td><b>CNN</b> + MLP</td><td>hand points and hand signs</td><td>browser GPU</td><td>8.4 MB</td><td>24/s</td></tr>
+          <tr><td>Pose Landmarker <span class="muted">(MediaPipe lite)</span></td><td><b>CNN</b></td><td>33 body points: posture, arms, head</td><td>browser GPU</td><td>5.8 MB</td><td>12/s</td></tr>
+          <tr><td>Whisper base.en</td><td>Transformer</td><td>your speech to text</td><td>engine CPU</td><td>145 MB</td><td>0.6 s / 5 s</td></tr>
+          <tr><td>Language model <span class="muted">(OpenAI, Ollama, or offline)</span></td><td>Transformer LLM</td><td>replies and the meaning of your words</td><td>cloud / local</td><td>–</td><td>~0.5–1 s</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">EmotionNet reads an upright 224×224 snapshot of your face ten times a second, and a reading fades as it ages so a new smile shows at once. Its result is combined with FACS rules over the 52 movements (65% CNN, 35% rules, CNN trusted less on a poor view), calibrated to your neutral face, and smoothed. Its authors report about 62% accuracy on AffectNet's 8 classes of real-world photos. Clear expressions are recognised far more reliably. It reads expressions, not feelings. Body language from the pose points (hands up, clapping, shrug, arms crossed, hands on face, slump, lean) makes the realistic 3D man (Microsoft Rocketbox, MIT; hair, teeth, a colourful shirt; 81 bones, 52 ARKit face shapes, 15 visemes; three.js) answer with his whole body: celebrate, clap, shrug, hand on heart, thinking, and mirroring your lean. Tech: Next.js, React, TypeScript, Web Workers, WebGL, Web Audio · Python, FastAPI, asyncio, ONNX Runtime, CTranslate2 · WebSocket.</p>
+  </div>
+</div>
+
+<div class="band">
+  <div class="wrap">
+    <h2>How a conversation turn works</h2>
+    <ol class="turn">
+      <li><span class="turn-t">you</span><strong>You speak</strong><span>With “Hear my words” on, the mic cuts out each sentence. Nothing is recorded otherwise.</span></li>
+      <li><span class="turn-t">0.9 s</span><strong>Your turn ends</strong><span>After a short silence. A breath between sentences doesn't cut you off.</span></li>
+      <li><span class="turn-t">~0.6 s</span><strong>Words become text</strong><span>Local Whisper on this computer. Audio is discarded right after.</span></li>
+      <li><span class="turn-t">instant</span><strong>It feels first</strong><span>A quick check of your words lets the face react before any reply.</span></li>
+      <li><span class="turn-t">~0.5–1 s</span><strong>It thinks</strong><span>The language model gets your words, the face and voice estimates with their confidence, and its own feelings. Offline mode answers instantly.</span></li>
+      <li><span class="turn-t">sentence 1</span><strong>It speaks</strong><span>Sentence by sentence, lips shaped by the sound. If you start talking, it stops and listens.</span></li>
+    </ol>
+    <p class="callout"><strong>Who decides how it feels?</strong> The emotion engine, always. The language model only labels what your words mean (good news, an insult, a question…). The engine turns that into feelings with its own rules and caps every step, so the model can't take over its emotions. Rude words hurt it a little, but it stays calm and kind.</p>
+  </div>
+</div>
+
+<div class="band">
+  <div class="wrap two lean">
+    <div>
+      <h2>Where the 0.2 seconds go</h2>
+      <div class="wf">
+        <div class="wf-row"><div class="blank"></div><div class="wf-mark"><span>you see it react</span></div><div class="blank"></div></div>
+        <div class="wf-row"><div class="wf-l">Camera to engine</div><div class="wf-t"><div class="wf-s c-ink" style="left:0;width:3.125%"></div></div><div class="wf-v">25 ms, from your dashboard</div></div>
+        <div class="wf-row"><div class="wf-l">Reflex decides</div><div class="wf-t"><div class="wf-s c-hot" style="left:3.125%;width:6.375%"></div></div><div class="wf-v">26–51 ms, measured</div></div>
+        <div class="wf-row"><div class="wf-l">Face moves</div><div class="wf-t"><div class="wf-s c-teal" style="left:9.5%;width:11.25%"></div></div><div class="wf-v">about 90 ms of motion</div></div>
+        <div class="wf-row"><div class="wf-l">Mood label turns</div><div class="wf-t"><div class="wf-s c-mood" style="left:52.25%;width:44.75%"></div></div><div class="wf-v">0.4 s happy, 0.75 s caring</div></div>
+        <div class="wf-row"><div class="blank"></div><div class="wf-ticks"><span style="left:0">0</span><span style="left:25%;transform:translateX(-50%)">200</span><span style="left:50%;transform:translateX(-50%)">400</span><span style="left:75%;transform:translateX(-50%)">600</span><span style="right:0">800 ms</span></div><div class="blank"></div></div>
+      </div>
+      <p class="note">"Measured" means timed against the running engine on 26 Nov 2026. The 25 ms comes from the Pipeline panel on your laptop. The motion time is the avatar's animation setting.</p>
+    </div>
+    <div>
+      <h2>Why two speeds</h2>
+      <p>People echo a smile within a few hundred milliseconds, but their mood changes slowly. AEE does both. The reflex copies your expression straight away, scaled by how clearly it sees your face. The emotion engine moves its feelings with inertia, so it never flips between moods.</p>
+      <p>Negative signals are never copied. A frown or a scolding softens its face with concern, and its emotions turn caring and calm, with a little hurt.</p>
+      <h2 class="mt">How it listens</h2>
+      <p>The microphone is off until you click Start mic. Your browser measures loudness, pitch and rhythm and sends only those numbers. The engine compares them with your normal voice (raised, soft or laughing) and checks your face: a raised voice with a smile is excitement, with a frown it is upset. It nods along while you talk and waits until you pause before it says anything.</p>
+      <h2 class="mt">How it speaks</h2>
+      <p>Words come from espeak-ng inside the engine. Every phrase is prepared at startup, so a spoken reply is ready 0.1 ms after your gesture. The browser keeps about 0.1 s of audio in hand so the sound never breaks up, delays the lips by the same amount so they match, and lets one sentence finish before the next one starts.</p>
+    </div>
+  </div>
+</div>
+
+<div class="band">
+  <div class="wrap two">
+    <div>
+      <h2>Run it</h2>
+      <ol class="steps">
+        <li><code>./start.sh</code> The first run sets everything up: the Python environment, the packages, both vision models (about 12 MB) and an optimized build. Later runs take seconds. It also confirms the voice is ready. The engine runs on 127.0.0.1:8000 and the dashboard on port 3000.</li>
+        <li>Open <code>http://localhost:3000</code> and click <b>Start camera</b>. The camera stays off until you click.</li>
+        <li>Smile, wave, nod or frown, and watch the timeline fill in.</li>
+        <li><code>./stop.sh</code> stops both. Logs are in <code>.run/backend.log</code> and <code>.run/frontend.log</code>.</li>
+      </ol>
+    </div>
+    <div class="scroll">
+      <h2>What it does when you…</h2>
+      <table>
+        <thead><tr><th>You</th><th>It</th></tr></thead>
+        <tbody>
+          <tr><td>Smile or laugh</td><td>Smiles back, laughs along, asks what's funny</td></tr>
+          <tr><td>Look surprised</td><td>Raises its brows: "Whoa! What happened?"</td></tr>
+          <tr><td>Frown or scold it</td><td>Stays calm and gentle, asks if something is wrong</td></tr>
+          <tr><td>Look sad</td><td>Shows care, asks if you want to talk</td></tr>
+          <tr><td>Look away for a while</td><td>Asks what you're looking at</td></tr>
+          <tr><td>Wave</td><td>Waves back: "Hi there!"</td></tr>
+          <tr><td>Nod</td><td>Nods along</td></tr>
+          <tr><td>Shake your head, thumbs down</td><td>Tilts its head, tries to understand</td></tr>
+          <tr><td>Thumbs up, peace, "I love you" sign</td><td>Answers with a gesture and a phrase</td></tr>
+          <tr><td>Come back after leaving</td><td>Greets you with a wave: "Oh, hello!"</td></tr>
+          <tr><td>Stay quiet a long time</td><td>Offers to talk: "I'm here."</td></tr>
+          <tr><td>Talk (mic on)</td><td>Nods along while you speak</td></tr>
+          <tr><td>Scold it out loud</td><td>Waits until you finish: "You sound upset. I'm listening."</td></tr>
+          <tr><td>Speak softly and slowly</td><td>"You sound tired. I'm here with you."</td></tr>
+          <tr><td>Say "I got the job!"</td><td>Turns happy: "That's wonderful news!"</td></tr>
+          <tr><td>Say "I failed my exam"</td><td>Turns caring: "I'm sorry you're going through that."</td></tr>
+          <tr><td>Talk while it's speaking</td><td>Stops at once and listens</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="band">
+  <div class="wrap scroll">
+    <h2>Where each step lives in the code</h2>
+    <table>
+      <thead><tr><th>Step</th><th>Files</th></tr></thead>
+      <tbody>
+        <tr><td>Frame loop and vision workers</td><td><code>frontend/src/lib/perception/visionLane.ts</code>, <code>vision.worker.ts</code></td></tr>
+        <tr><td>Face and hand trackers</td><td><code>frontend/src/lib/perception/faceTracker.ts</code>, <code>handTracker.ts</code></td></tr>
+        <tr><td>The wire</td><td><code>frontend/src/lib/ws/client.ts</code> to <code>backend/app/api/ws.py</code></td></tr>
+        <tr><td>Session (connects the layers)</td><td><code>backend/app/core/session.py</code></td></tr>
+        <tr><td>Perception</td><td><code>backend/app/perception/vision/features.py</code>, <code>expression.py</code>, <code>gestures.py</code></td></tr>
+        <tr><td>Emotion engine and memory</td><td><code>backend/app/emotion/engine.py</code>, <code>store.py</code></td></tr>
+        <tr><td>Reflex and planner</td><td><code>backend/app/expression/planner.py</code></td></tr>
+        <tr><td>Voice tone (mic)</td><td><code>frontend/src/lib/audio/voiceAnalysis.worker.ts</code>, <code>backend/app/perception/audio/prosody.py</code>, <code>fusion.py</code></td></tr>
+        <tr><td>Emotion CNN</td><td><code>backend/app/perception/vision/emotion_cnn.py</code>, snapshots in <code>frontend/src/lib/perception/vision.worker.ts</code></td></tr>
+        <tr><td>Fusion of CNN and FACS (8 emotions)</td><td><code>backend/app/perception/vision/expression.py</code></td></tr>
+        <tr><td>Conversation</td><td><code>backend/app/conversation/manager.py</code>, <code>stt.py</code>, <code>llm.py</code>, <code>prompt.py</code></td></tr>
+        <tr><td>Lip shapes from the voice</td><td><code>frontend/src/lib/expression/voice.ts</code></td></tr>
+        <tr><td>Check-ins (questions)</td><td><code>backend/app/conversation/checkins.py</code></td></tr>
+        <tr><td>Engine voice</td><td><code>backend/app/expression/tts.py</code>, served at <code>/api/tts/&lt;id&gt;.wav</code></td></tr>
+        <tr><td>Avatar, playback and lip sync</td><td><code>frontend/src/components/avatar/AndroidAvatar.tsx</code>, <code>frontend/src/lib/expression/voice.ts</code></td></tr>
+        <tr><td>Start and stop</td><td><code>start.sh</code>, <code>stop.sh</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>

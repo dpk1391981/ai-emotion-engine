@@ -1,0 +1,31 @@
+# Secrets: never commit (copy backend/.env.example to backend/.env)
+.env
+*.env
+!*.env.example
+backend/.env
+frontend/.env.local
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Node / Next.js (see also frontend/.gitignore)
+node_modules/
+.next/
+*.tsbuildinfo
+
+# Runtime state, logs, traces, downloaded models (start.sh recreates them)
+.run/
+backend/data/
+backend/models/
+*.part
+*.log
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/
+graphify-out/

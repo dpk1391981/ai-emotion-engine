@@ -1,0 +1,9 @@
+fastapi>=0.115,<1.0
+uvicorn[standard]>=0.30,<1.0
+pydantic>=2.7,<3.0
+pydantic-settings>=2.3,<3.0
+# Conversation (Phase 5b)
+httpx>=0.27,<1.0            # OpenAI-compatible LLM / speech-to-text APIs
+faster-whisper>=1.1,<2.0    # local speech-to-text (Whisper); model downloads on first run
+numpy>=1.26
+pillow>=10.0                 # decode face snapshots for the emotion CNN

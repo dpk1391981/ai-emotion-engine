@@ -1,0 +1,45 @@
+<!doctype html><meta charset="utf-8"><title>face eval harness</title>
+<script type="module">
+// MediaPipe Face Landmarker on still photos, plus the face snapshot exactly as the app's
+// vision worker makes it (frontend/src/lib/perception/vision.worker.ts, snapshotFace).
+import { FaceLandmarker, FilesetResolver } from "./mp/vision_bundle.mjs";
+const RAD2DEG = 180 / Math.PI;
+function headPose(m) { // as frontend/src/lib/perception/geometry.ts
+  const sx = Math.hypot(m[0], m[1], m[2]), sy = Math.hypot(m[4], m[5], m[6]), sz = Math.hypot(m[8], m[9], m[10]);
+  const r00 = m[0] / sx, r10 = m[1] / sx, r20 = m[2] / sx, r21 = m[6] / sy, r22 = m[10] / sz;
+  return { yaw: Math.asin(Math.max(-1, Math.min(1, -r20))) * RAD2DEG, pitch: Math.atan2(r21, r22) * RAD2DEG, roll: Math.atan2(r10, r00) * RAD2DEG };
+}
+window.ready = (async () => {
+  const fileset = await FilesetResolver.forVisionTasks("/mp/wasm");
+  window.lm = await FaceLandmarker.createFromOptions(fileset, {
+    baseOptions: { modelAssetPath: "/mp/face_landmarker.task", delegate: "CPU" },
+    runningMode: "IMAGE", numFaces: 1, outputFaceBlendshapes: true, outputFacialTransformationMatrixes: true,
+  });
+  return true;
+})();
+const crop = new OffscreenCanvas(224, 224);
+window.analyze = async (url) => {
+  const img = new Image(); img.src = url; await img.decode();
+  const res = window.lm.detect(img);
+  const face = res.faceLandmarks[0];
+  if (!face) return null;
+  const bs = {};
+  for (const c of res.faceBlendshapes[0].categories) if (c.categoryName !== "_neutral") bs[c.categoryName] = c.score;
+  const m = res.facialTransformationMatrixes[0]?.data;
+  const W = img.naturalWidth, H = img.naturalHeight;
+  let minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
+  for (const p of face) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y); }
+  const cx = ((minX + maxX) / 2) * W, cy = ((minY + maxY) / 2) * H;
+  const size = Math.max((maxX - minX) * W, (maxY - minY) * H) * 1.25;
+  const r = face[33], l = face[263];
+  const roll = Math.atan2((l.y - r.y) * H, (l.x - r.x) * W);
+  const ctx = crop.getContext("2d");
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = "#000"; ctx.fillRect(0, 0, 224, 224);
+  ctx.translate(112, 112); ctx.rotate(-roll); ctx.scale(224 / size, 224 / size); ctx.translate(-cx, -cy);
+  ctx.drawImage(img, 0, 0);
+  const blob = await crop.convertToBlob({ type: "image/jpeg", quality: 0.88 });
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let bin = ""; for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return { bs, pose: m ? headPose(m) : null, bbox: { x: minX, y: minY, w: maxX - minX, h: maxY - minY }, crop: btoa(bin) };
+};
+</script>

@@ -1,0 +1,88 @@
+<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;background:#2a2f3a}</style>
+<!-- Converts a Rocketbox FBX avatar (?av=Male_Adult_04&tex=m006; default Male_Adult_08/m014) into a .glb (see assets/avatars/README.md). Serve it next to three/ (node_modules/three) and rb/ (the Rocketbox avatar folder with Textures converted to .jpg/.png), open with ?export=1, and save window.__glb (base64). -->
+<script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script></head>
+<body><script type="module">
+import * as THREE from "three";
+import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
+const q = new URLSearchParams(location.search);
+const W = 480, H = 640;
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H);
+r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; document.body.appendChild(r.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x2a2f3a);
+scene.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
+const key = new THREE.DirectionalLight(0xffffff, 1.5); key.position.set(-1, 2, 2); scene.add(key);
+const manager = new THREE.LoadingManager();
+const textures = new Set();
+manager.setURLModifier((u) => { const name = u.split(/[\\/]/).pop(); if (/\.tga$/i.test(name)) { textures.add(name); return "rb/Textures/" + name.replace(/\.tga$/i, name.includes("opacity") ? ".png" : ".jpg"); } return u; });
+const AV = q.get("av") ?? "Male_Adult_08", T = q.get("tex") ?? "m014"; // avatar folder and its texture prefix
+const obj = await new FBXLoader(manager).loadAsync(`rb/Export/${AV}_facial.fbx`);
+await new Promise((res) => (manager.onLoad = res, setTimeout(res, 4000)));
+const tl = new THREE.TextureLoader();
+const tex = (f, srgb) => { const t = tl.load("rb/Textures/" + f); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.flipY = false; return t; };
+const mats = {
+  [`${T}_body`]: new THREE.MeshStandardMaterial({ name: "body", map: tex(`${T}_body_color.jpg`, true), normalMap: tex(`${T}_body_normal.jpg`), roughness: 0.75 }),
+  [`${T}_head`]: new THREE.MeshStandardMaterial({ name: "head", map: tex(`${T}_head_color.jpg`, true), normalMap: tex(`${T}_head_normal.jpg`), roughness: 0.55 }),
+  [`${T}_opacity`]: new THREE.MeshStandardMaterial({ name: "hair", map: tex(`${T}_opacity_color.png`, true), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.8 }),
+};
+const before = [];
+obj.traverse((o) => { if (o.isMesh) { const arr = [].concat(o.material); before.push(arr.map((m) => m.name + ":" + (m.map ? m.map.name || "map" : "-")).join(",")); const repl = arr.map((m) => mats[m.name] ?? m); o.material = Array.isArray(o.material) ? repl : repl[0]; } });
+await new Promise((res) => setTimeout(res, 2500));
+scene.add(obj); obj.updateMatrixWorld(true);
+const box = new THREE.Box3().setFromObject(obj);
+const info = { before, box: [box.min.toArray().map((x) => +x.toFixed(1)), box.max.toArray().map((x) => +x.toFixed(1))], textures: [...textures], meshes: [], bones: [] };
+obj.traverse((o) => {
+  if (o.isMesh) info.meshes.push({ name: o.name, skinned: !!o.isSkinnedMesh, mats: [].concat(o.material).map((m) => m.name + ":" + m.type), morphs: o.morphTargetDictionary ? Object.keys(o.morphTargetDictionary).length : 0, sampleMorphs: o.morphTargetDictionary ? Object.keys(o.morphTargetDictionary).slice(0, 60) : [] });
+  if (o.isBone) info.bones.push(o.name);
+});
+window.__obj = obj;
+const s = 1 / (box.max.y - box.min.y) * 1.8; obj.scale.setScalar(s); obj.updateMatrixWorld(true);
+const b2 = new THREE.Box3().setFromObject(obj);
+const top = b2.max.y;
+const cam = new THREE.PerspectiveCamera(24, W / H, 0.05, 50);
+if (q.get("face")) { cam.position.set(0, top - 0.12, 0.9); cam.lookAt(0, top - 0.13, 0); } else { cam.position.set(0, top - 0.5, 3.2); cam.lookAt(0, top - 0.55, 0); }
+const m = q.get("m"); if (m) obj.traverse((o) => { if (o.morphTargetDictionary) for (const [k, val] of m.split(",").map((s) => s.split("="))) { const i = o.morphTargetDictionary[k]; if (i !== undefined) o.morphTargetInfluences[i] = +val; } });
+r.render(scene, cam);
+if (q.get("export")) {
+  // ---- package for the app: metres, standard bone and face-shape names, ARKit + visemes only
+  obj.scale.setScalar(0.01);
+  const bone = (n) => {
+    const m = /^Bip01_(L|R)_(Clavicle|UpperArm|Forearm|Hand|Finger(\d)(\d?))$/.exec(n);
+    if (m) {
+      const S = m[1] === "L" ? "Left" : "Right";
+      if (m[2] === "Clavicle") return S + "Shoulder";
+      if (m[2] === "UpperArm") return S + "Arm";
+      if (m[2] === "Forearm") return S + "ForeArm";
+      if (m[2] === "Hand") return S + "Hand";
+      const finger = ["Thumb", "Index", "Middle", "Ring", "Pinky"][+m[3]];
+      return `${S}Hand${finger}${m[4] === "" ? 1 : +m[4] + 1}`;
+    }
+    return { Bip01_Pelvis: "Hips", Bip01_Spine: "Spine", Bip01_Spine1: "Spine1", Bip01_Spine2: "Spine2", Bip01_Neck: "Neck", Bip01_Head: "Head", Bip01_LEye: "LeftEye", Bip01_REye: "RightEye" }[n] ?? n;
+  };
+  obj.traverse((o) => { if (o.isBone) o.name = bone(o.name); });
+  const morphName = (n) => {
+    const k = n.split(".").pop();
+    let m = /^AK_\d+_(\w+)$/.exec(k); if (m) return m[1][0].toLowerCase() + m[1].slice(1);
+    m = /^AA_VI_\d+_(\w+)$/.exec(k); if (m) return "viseme_" + m[1];
+    return null;
+  };
+  obj.traverse((o) => {
+    if (!o.isMesh || !o.morphTargetDictionary) return;
+    const g = o.geometry; const keep = []; const dict = {};
+    for (const [name, i] of Object.entries(o.morphTargetDictionary)) { const nn = morphName(name); if (nn && !(nn in dict)) { dict[nn] = keep.length; keep.push(i); } }
+    const pos = g.morphAttributes.position;
+    g.morphAttributes = { position: keep.map((i) => pos[i]) };
+    g.morphTargetsRelative = g.morphTargetsRelative;
+    o.morphTargetDictionary = dict; o.morphTargetInfluences = new Array(keep.length).fill(0);
+    o.updateMorphTargets?.(); o.morphTargetDictionary = dict;
+  });
+  for (const m of Object.values(mats)) for (const t of [m.map, m.normalMap]) if (t && !/png/.test(t.image?.src ?? "")) t.userData.mimeType = "image/jpeg";
+  const glb = await new GLTFExporter().parseAsync(obj, { binary: true, onlyVisible: true });
+  const bytes = new Uint8Array(glb); let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  window.__glb = btoa(bin);
+  info.exported = { bytes: bytes.length, morphs: Object.keys([...[obj]].flatMap(() => []) ) };
+  obj.traverse((o) => { if (o.isMesh && o.morphTargetDictionary) info.exported.morphNames = Object.keys(o.morphTargetDictionary); });
+}
+window.__info = info; window.__ready = true;
+</script></body></html>
