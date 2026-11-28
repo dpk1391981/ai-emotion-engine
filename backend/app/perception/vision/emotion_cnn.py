@@ -41,6 +41,13 @@ SECOND_EVERY_S = 0.3
 SECOND_FRESH_S = 0.45  # an older B2 reading may describe a different expression: not used
 SECOND_WEIGHT = 0.3
 SECOND_TEMPERATURE = 0.4  # B2's logits are ~2.5x too small: sharpen them before the softmax
+# The default partner (downloaded by start.sh): HSEmotion enet_b0_8_best_vgaf, the same
+# EfficientNet-B0 size, fine-tuned further on in-the-wild video (VGAF). The two models make
+# different mistakes (vgaf is much better on fear, B0 on neutral and sad), so their average beats
+# both. Measured on 486 unseen real faces, full pipeline: mean 61.1 % -> 64.2 %, fear 41 % -> 49 %,
+# neutral faces read as neutral 59 % -> 66 %, wrong negative labels 54 -> 49. Read on every
+# snapshot without the mirror copy (the mirror added nothing here): ~17 ms extra per face.
+PARTNER_WEIGHT = 0.5
 _MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
 _STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
 
@@ -101,6 +108,7 @@ class OnnxEmotionCNN:
         self.path = path
         self.second_path = second_path
         self._second = None
+        self._second_b2 = False
         self._second_at = -1e9
         self._second_p: np.ndarray | None = None
         self.threads = threads
@@ -146,13 +154,18 @@ class OnnxEmotionCNN:
         opts.intra_op_num_threads = self.threads
         self._second = ort.InferenceSession(str(self.second_path), sess_options=opts,
                                             providers=["CPUExecutionProvider"])
-        self.name = "enet_b0_8_va_mtl+enet_b2_8"
+        self._second_b2 = "b2" in self.second_path.name
+        self.name = f"enet_b0_8_va_mtl+{self.second_path.stem}"
 
     def _run_second(self, jpeg: bytes) -> np.ndarray | None:
         """Every few snapshots: the B2 model's reading (face and mirror, averaged)."""
         now = time.monotonic()
         if self._second is None:
             return None
+        if not self._second_b2:  # the B0 partner: every snapshot, one pass
+            x = preprocess(jpeg)
+            out = self._second.run(None, {self._second.get_inputs()[0].name: x})[0]
+            return softmax(out[0][:8])
         if now - self._second_at >= SECOND_EVERY_S:
             x = preprocess(jpeg, SECOND_INPUT)
             both = np.concatenate([x, x[:, :, :, ::-1]], axis=0).copy()
@@ -173,8 +186,9 @@ class OnnxEmotionCNN:
         p = (softmax(outs[0][:8]) + softmax(outs[1][:8])) / 2
         out = outs.mean(axis=0)
         p2 = self._run_second(jpeg)
-        if p2 is not None:  # ensemble (optional): calibrated B2, a minority vote
-            p = (1 - SECOND_WEIGHT) * p + SECOND_WEIGHT * p2
+        if p2 is not None:  # ensemble: the partner model (or a calibrated B2, a minority vote)
+            w = SECOND_WEIGHT if self._second_b2 else PARTNER_WEIGHT
+            p = (1 - w) * p + w * p2
         return CnnEmotion(
             probs={c: float(v) for c, v in zip(CNN_CLASSES, p, strict=True)},
             valence=float(np.clip(out[8], -1, 1)) if len(out) > 8 else 0.0,

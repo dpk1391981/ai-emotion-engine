@@ -73,6 +73,17 @@ if [[ ! -s "$CNN_MODEL" ]]; then
     echo "${c_warn}!${c_off} Emotion CNN download failed: faces use movement rules only. Run ./start.sh again later."
   fi
 fi
+PARTNER_MODEL="$BACKEND/models/enet_b0_8_best_vgaf.onnx"
+if [[ -s "$CNN_MODEL" && ! -s "$PARTNER_MODEL" ]]; then
+  step "Downloading the second emotion CNN (16 MB, makes expressions more accurate)…"
+  if curl -fsSL --retry 3 -o "$PARTNER_MODEL.part" \
+      "https://github.com/HSE-asavchenko/face-emotion-recognition/raw/main/models/affectnet_emotions/onnx/enet_b0_8_best_vgaf.onnx"; then
+    mv "$PARTNER_MODEL.part" "$PARTNER_MODEL"
+  else
+    rm -f "$PARTNER_MODEL.part"
+    echo "${c_warn}!${c_off} Second emotion CNN download failed: using one CNN. Run ./start.sh again later."
+  fi
+fi
 ok "Backend ready"
 if grep -qE '^[[:space:]]*AEE_OPENAI_API_KEY[[:space:]]*=[[:space:]]*[^[:space:]]+' backend/.env 2>/dev/null && ! grep -qE '^[[:space:]]*AEE_TTS_PROVIDER[[:space:]]*=[[:space:]]*(espeak-ng|none)' backend/.env; then
   ok "Voice ready (natural OpenAI voice with emotion; espeak-ng as backup)"

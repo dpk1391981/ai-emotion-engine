@@ -32,12 +32,12 @@ what happened. Wave, do a namaste or blow a flying kiss, and he answers in kind.
 
 ## Features
 
-- **Reads facial expressions** with a deep-learning CNN (EfficientNet-B0 trained on AffectNet)
-  cross-checked against FACS rules on MediaPipe's 52 facial blendshapes. It learns each
+- **Reads facial expressions** with two deep-learning CNNs (EfficientNet-B0, trained on AffectNet
+  and fine-tuned on in-the-wild video), cross-checked against FACS rules on MediaPipe's 52 facial blendshapes. It learns each
   person's resting face, so a relaxed face isn't mistaken for "sad".
 - **Notices sudden changes** (smiling to sad, suddenly surprised) and asks about them mid-conversation.
 - **Understands gestures and body language**: wave, namaste, handshake, thumbs up, peace,
-  nod and head shake, clapping, shrugging, hands up, leaning in. He also notices eating, a phone
+  nod and head shake, clapping, shrugging, hands up, leaning in. **Dance, and he dances with you.** He also notices eating, a phone
   call, a yawn, a flying kiss, and when you turn away to talk to someone else (then he waits
   instead of answering words that weren't meant for him).
 - **Hears how you speak**: loud, soft, raised, laughing. Voice tone is fused with your face, so a
@@ -67,7 +67,7 @@ flowchart LR
     AV[3D avatar<br/>three.js]
   end
   subgraph Engine["Engine (FastAPI, 127.0.0.1)"]
-    CNN[EmotionNet CNN<br/>EfficientNet-B0 · ONNX]
+    CNN[Two emotion CNNs<br/>EfficientNet-B0 · ONNX]
     FACS[FACS rules +<br/>personal baseline]
     FUSE[Face + voice fusion]
     GEST[Gesture & activity<br/>detectors]
@@ -86,7 +86,7 @@ flowchart LR
 1. **Perception (browser).** MediaPipe CNNs track 478 face points, 52 facial-muscle movements,
    21 points per hand and 33 body points, all on the browser GPU. Only numbers and a small
    upright face crop go to the engine.
-2. **Understanding (engine).** The EmotionNet CNN and the FACS rules each score 8 expressions.
+2. **Understanding (engine).** The two emotion CNNs (averaged) and the FACS rules each score 8 expressions.
    They are fused, judged against the person's learned resting face, and combined with voice tone.
    Rule-based detectors recognise gestures and activities.
 3. **Feeling.** The emotion engine appraises what happened (you smiled, you said something kind,
@@ -104,7 +104,7 @@ Interactive flow diagram: [docs/architecture-flow.html](docs/architecture-flow.h
 | Area | Technology |
 |---|---|
 | Face, hand and body tracking | MediaPipe Face Landmarker, Gesture Recognizer, Pose Landmarker (CNNs, WebGL in the browser) |
-| Expression recognition | HSEmotion EfficientNet-B0 (`enet_b0_8_va_mtl`, AffectNet) on ONNX Runtime + FACS Action-Unit rules |
+| Expression recognition | Two HSEmotion EfficientNet-B0 CNNs (`enet_b0_8_va_mtl` + `enet_b0_8_best_vgaf`) on ONNX Runtime + FACS Action-Unit rules |
 | Voice conversation | OpenAI Realtime (WebRTC) with function calling; or `gpt-4o-mini-transcribe` / local Whisper (faster-whisper) + any OpenAI-compatible LLM (OpenAI, Ollama) |
 | Voice output | OpenAI TTS with emotional style, or espeak-ng offline |
 | Voice tone | Hand-written DSP: YIN pitch, FFT brightness, voice activity |
@@ -167,6 +167,7 @@ default way to talk: tap **Start video call** and just speak.
 | Nod / shake your head | nods along / tilts his head to understand |
 | Eat, take a phone call, yawn | notices and mentions it kindly |
 | Turn and talk to someone else | waits quietly instead of answering |
+| Dance in front of the camera | joins in with his own dance, for as long as you keep going |
 | Say "dance karo", "bow", "salute", "turn around" | does it |
 | Say "smile", "look sad", "act surprised" | makes the face |
 | Speak in Hindi | replies in pure Hindi |
@@ -254,24 +255,35 @@ the corner, and live captions show what he says.
 ```bash
 cd backend
 .venv/bin/pip install -r requirements-dev.txt
-.venv/bin/pytest                  # 231 tests: perception, emotions, gestures, voice, conversation
+.venv/bin/pytest                  # 238 tests: perception, emotions, gestures, voice, conversation
 .venv/bin/ruff check app tests
 cd ../frontend && npx tsc --noEmit
 ```
 
 Measurement tools:
-- `backend/tools/face_eval/` measures expression accuracy end to end on about 210 labelled
-  real photos (AffectNet-HQ). Use it before and after any change to the expression code.
+- `backend/tools/face_eval/` measures expression accuracy end to end on about 700 labelled
+  real photos (AffectNet-HQ), with the app's own CNN setup. Use it before and after any change to the expression code.
 - `backend/tools/trace_replay/` replays a recorded session trace (`AEE_TRACE=1`) through the
   current rules, to check a fix against what really happened.
 
 ## Accuracy: an honest note
 
-Emotions are messy. On real faces (`face_eval`), the full pipeline picks the right expression
-about **2 times out of 3** (64.9% across 8 expressions). That is in line with how hard the task
-is: people disagree too, and many expressions look alike. The biggest lesson was that a CNN
-reads many relaxed faces as "sad". So AEE learns each person's resting face, and only treats a
-reading as an emotion when it clearly departs from that baseline.
+Emotions are messy. On about 700 labelled real faces (`face_eval`, AffectNet-HQ), the full
+pipeline picks the right expression about **2 times out of 3**: 63.5% mean across 7 expressions
+(happy 91%, surprise 71%, neutral 67%, anger 63%, disgust 55%, sad 53%, fear 45%), and 64.2% on
+the 486 photos that were never used for tuning. That is in line with how hard the task is: people
+labelling the same photos disagree too, and fear and surprise, or anger and disgust, look alike.
+
+Two lessons shaped it:
+- **A CNN reads many relaxed faces as "sad".** So AEE learns each person's resting face, and
+  only treats a reading as an emotion when it clearly goes beyond how that face normally rests.
+  On its own, the CNN reads only 42% of relaxed faces as neutral; the pipeline reads 67%, so
+  Arjun doesn't keep asking "are you okay?" when you are simply relaxed. That trade costs some
+  photo accuracy, on purpose.
+- **Two models that make different mistakes beat one.** The main CNN is averaged with a second
+  EfficientNet-B0 fine-tuned on in-the-wild video (much better on fear). On unseen faces that
+  raised accuracy from 61.1% to 64.2% and relaxed faces read as neutral from 59% to 66%, for
+  about 17 ms of CPU per face snapshot.
 
 ## Privacy
 

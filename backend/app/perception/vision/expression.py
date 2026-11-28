@@ -133,6 +133,9 @@ Z_ONSET = 1.25  # within this many SD is how this face rests...
 Z_SPAN = 1.5  # ...and the display is full this far beyond it
 SPREAD_TAU_S = 8.0  # the wander is averaged over at least this long
 MOVEMENT_SUPPORT_FULL = 0.15  # a movement-rule score at which the CNN counts in full again
+# Movements one display shares with another: a fearful face raises the brows and widens the eyes
+# like a surprised one (AU1+AU2+AU5; fear adds AU4 and AU20), so that movement backs a CNN "fear".
+SHARED_MOVEMENT: dict[str, tuple[str, ...]] = {"fear": ("surprised",)}
 SURPRISE_STILL = 0.5  # a CNN "surprise" with no brow raise, wide eyes or jaw drop counts this much
 _LOGIT_CLIP = 5.0
 
@@ -158,6 +161,14 @@ def _rise(v: float, n: float, spread: float | None = None) -> float:
         return max(sub, min(1.0, math.log(odds) / ODDS_FULL))
     z = math.log(odds) / min(SPREAD_MAX, max(SPREAD_MIN, spread))
     return _sat((z - Z_ONSET) / Z_SPAN)
+
+
+def movement_support(rules: Mapping[str, float] | None, key: str) -> float:
+    """How clearly the face's own movement backs a display (0..1, see MOVEMENT_SUPPORT_FULL)."""
+    if not rules:
+        return 0.0
+    v = max([rules.get(key, 0.0)] + [rules.get(k, 0.0) for k in SHARED_MOVEMENT.get(key, ())])
+    return _sat(v / MOVEMENT_SUPPORT_FULL)
 
 
 def cnn_display(probs: Mapping[str, float], neutral: Mapping[str, float] | None,
@@ -530,7 +541,7 @@ class FacialExpressionEstimator:
             # up…) the CNN confirms what the muscles show and counts in full.
             beyond = cnn_display(cnn.probs, ref, laugh_share, spread)
             for k in NEGATIVE_DISPLAYS:
-                support = _sat((rules or {}).get(k, 0.0) / MOVEMENT_SUPPORT_FULL)
+                support = movement_support(rules, k)
                 out[k] = beyond[k] + (out[k] - beyond[k]) * support
         # Surprise has a clear movement signature that the rules see well (brows up, eyes
         # wide, jaw drop: 73 % of real surprised photos score >= 0.12). A CNN "surprise" with
@@ -540,7 +551,7 @@ class FacialExpressionEstimator:
         out["surprised"] *= SURPRISE_STILL + (1 - SURPRISE_STILL) * support
         if ref is None and not self._personal:  # not learned yet: "sad" may be how it looks
             for k in NEGATIVE_DISPLAYS:
-                support = _sat((rules or {}).get(k, 0.0) / MOVEMENT_SUPPORT_FULL)
+                support = movement_support(rules, k)
                 out[k] *= UNLEARNED_NEGATIVE * (UNLEARNED_STILL + (1 - UNLEARNED_STILL) * support)
         return out
 

@@ -45,6 +45,7 @@ GESTURE_TEXT = {
     "slump": "Slumped posture",
     "lean_in": "Leaning in",
     "lean_back": "Leaning back",
+    "dancing": "Dancing",
     # everyday activities
     "eating": "Eating or drinking",
     "phone_call": "On the phone",

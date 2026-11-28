@@ -23,7 +23,7 @@ const server = http.createServer((req, res) => {
 });
 server.listen(0, "127.0.0.1", async () => {
   const port = server.address().port;
-  const b = await chromium.launch();
+  const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
   const p = await b.newPage();
   p.on("pageerror", (e) => console.log("PAGEERROR", e.message));
   await p.goto(`http://127.0.0.1:${port}/index.html`);

@@ -28,7 +28,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 
 from app.core.protocol import FaceFeatures  # noqa: E402
 from app.perception.vision import expression as X  # noqa: E402
-from app.perception.vision.emotion_cnn import CNN_CLASSES, CnnEmotion, preprocess, softmax  # noqa: E402
+from app.perception.vision.emotion_cnn import CNN_CLASSES, CnnEmotion  # noqa: E402
 from app.perception.vision.features import assess_quality  # noqa: E402
 
 DATA = ROOT / ".run" / "face_eval"
@@ -37,17 +37,27 @@ TARGET = {"anger": "frowning", "disgust": "disgust", "fear": "fear", "happy": ("
 
 
 def cnn_probs(feats: list[dict]) -> dict[str, list]:
-    cache = DATA / "cnn_b0.json"
-    if cache.exists():
-        return json.loads(cache.read_text())
-    import onnxruntime as ort
-    s = ort.InferenceSession(str(ROOT / "backend/models/enet_b0_8_va_mtl.onnx"), providers=["CPUExecutionProvider"])
-    out = {}
-    for f in feats:
-        x = preprocess(base64.b64decode(f["crop"]))
-        o = s.run(None, {s.get_inputs()[0].name: np.concatenate([x, x[:, :, :, ::-1]], 0).copy()})[0]
-        out[f"{f['cls']}/{f['file']}"] = [((softmax(o[0][:8]) + softmax(o[1][:8])) / 2).tolist(), o.mean(0)[8:10].tolist()]
+    """The app's own CNN setup (the main model and its ensemble partner, from the settings) on
+    every face crop; cached per model combination."""
+    import os
+    os.chdir(ROOT / "backend")  # the settings' model paths are relative to backend/
+    from app.config import Settings
+    from app.perception.vision.emotion_cnn import create_emotion_cnn
+    st = Settings()
+    combo = Path(st.face_cnn_model).stem + ("+" + Path(st.face_cnn_second_model).stem
+                                            if st.face_cnn_second_model and Path(st.face_cnn_second_model).exists() else "")
+    cache = DATA / f"cnn_{combo}.json"
+    out = json.loads(cache.read_text()) if cache.exists() else {}
+    todo = [f for f in feats if f"{f['cls']}/{f['file']}" not in out]
+    if not todo:
+        return out
+    cnn = create_emotion_cnn(st.face_cnn_model, st.face_cnn_second_model or None)
+    cnn._load()
+    for f in todo:
+        e = cnn._run(base64.b64decode(f["crop"]))
+        out[f"{f['cls']}/{f['file']}"] = [[e.probs[c] for c in CNN_CLASSES], [e.valence, e.arousal]]
     cache.write_text(json.dumps(out))
+    print(f"CNN: {combo}")
     return out
 
 

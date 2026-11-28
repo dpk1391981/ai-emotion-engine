@@ -179,6 +179,9 @@ GESTURE_RESPONSES: dict[str, dict] = {
                 "reason": "You leaned in, so I'm leaning in too. I'm all ears."},
     "lean_back": {"impulse": {"calmness": 0.15},
                   "action": "nod", "say": None, "reason": "You leaned back. Relaxing?"},
+    "dancing": {"impulse": {"happiness": 0.4, "excitement": 0.5},
+                "action": "dance", "say": ["Ooh, nice moves! Let's dance!", "Wah! I'm joining you!"],
+                "reason": "You're dancing, so I'm dancing along with you!"},
     # ---- everyday activities: noticed warmly, never commented on in a way that intrudes
     "eating": {"impulse": {"happiness": 0.15, "curiosity": 0.2},
                "action": "nod", "say": ["Enjoying your food? What are you having?"],

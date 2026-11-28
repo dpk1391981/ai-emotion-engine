@@ -84,8 +84,10 @@ class Settings(BaseSettings):
     memory_file: str = "data/memory.json"
     # Deep-learning facial emotion CNN (EfficientNet-B0, ONNX). Missing file = rules only.
     face_cnn_model: str = "models/enet_b0_8_va_mtl.onnx"
-    # Optional ensemble partner (see emotion_cnn.py): ~1 % more accurate, ~3x the CPU time.
-    face_cnn_second_model: str = ""
+    # Ensemble partner (see emotion_cnn.py): enet_b0_8_best_vgaf, +3 % on unseen real faces for
+    # ~17 ms per snapshot (start.sh downloads it; missing file = B0 alone). "" turns it off;
+    # models/enet_b2_8.onnx is the older, slower B2 option.
+    face_cnn_second_model: str = "models/enet_b0_8_best_vgaf.onnx"
     # Opt-in diagnostic trace of the face pipeline (numbers only), one file per session.
     trace_dir: str = ""
     face_crop_hz: float = Field(default=10.0, ge=0, le=15)  # face snapshots per second

@@ -139,3 +139,60 @@ def test_eating_is_not_a_flying_kiss():
         k = min(1.0, (t - 600) / 500)
         return 0.5 + 0.05 * k, 0.45 + 0.4 * k, 0.12
     assert _kiss_run(FlyingKissDetector(), bite, lambda t: 0.5) == []
+
+
+# ---------------------------------------------------------------- dancing (he dances along)
+
+def _moving(seconds, torso=lambda t: (0.0, 0.0), wrists=lambda t: ({},), hz=15, t0=0.0, a=None):
+    """A person whose whole upper body moves by torso(t) (image units) and whose wrists go to
+    wrists(t) (absolute points, optional): returns the analyzer and the events."""
+    from .test_body_pose import BASE
+    a = a or BodyLanguageAnalyzer()
+    names = []
+    for i in range(int(seconds * hz)):
+        t = i / hz
+        dx, dy = torso(t)
+        at = {k: (x + dx, y + dy) for k, (x, y) in BASE.items()}
+        at.update(wrists(t)[0])
+        names += [e.name for e in a.update(pose(hands_visible=True, at=at), t0 + t * 1000)]
+    return a, names
+
+
+def test_swaying_to_a_beat_is_dancing_and_he_keeps_dancing_along():
+    beat = lambda t: (0.04 * math.sin(2 * math.pi * 1.2 * t), 0.0)  # noqa: E731 - side to side
+    a, names = _moving(16, beat)
+    assert 2 <= names.count("dancing") <= 3  # again every few seconds while it lasts
+    assert a.posture.label == "dancing"
+
+
+def test_bouncing_with_pumping_arms_is_dancing():
+    bounce = lambda t: (0.0, 0.025 * math.sin(2 * math.pi * 2.0 * t))  # noqa: E731
+    pump = lambda t: ({L_WR: (0.66, 0.6 + 0.12 * math.sin(2 * math.pi * 2.0 * t)),  # noqa: E731
+                       R_WR: (0.34, 0.6 + 0.12 * math.sin(2 * math.pi * 2.0 * t + math.pi))},)
+    _, names = _moving(6, bounce, pump)
+    assert "dancing" in names
+
+
+def test_talking_and_fidgeting_is_not_dancing():
+    rng = random.Random(3)
+    jitter = lambda t: (rng.uniform(-0.006, 0.006), rng.uniform(-0.004, 0.004))  # noqa: E731
+    _, names = _moving(20, jitter)
+    assert "dancing" not in names
+
+
+def test_waving_one_hand_is_not_dancing():
+    wave = lambda t: ({R_WR: (0.30 + 0.06 * math.sin(2 * math.pi * 2.5 * t), 0.30)},)  # noqa: E731
+    small = lambda t: (0.004 * math.sin(2 * math.pi * 2.5 * t), 0.0)  # noqa: E731
+    _, names = _moving(8, small, wave)
+    assert "dancing" not in names
+
+
+def test_shifting_in_the_chair_is_not_dancing():
+    shift = lambda t: (min(0.06, 0.06 * t / 0.8) if t > 2 else 0.0, 0.0)  # noqa: E731 - one move
+    _, names = _moving(8, shift)
+    assert "dancing" not in names
+
+
+def test_he_answers_dancing_with_a_dance():
+    from app.emotion.engine import GESTURE_RESPONSES
+    assert GESTURE_RESPONSES["dancing"]["action"] == "dance"

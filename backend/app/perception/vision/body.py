@@ -14,6 +14,7 @@ avatar mirrors (leaning in or back, swaying):
     slump          head sinks toward the shoulders and stays        (tired, low)
     eating         a hand comes up to the mouth again and again      (eating or drinking)
     phone_call     a hand held at the ear                            (on the phone)
+    dancing        the body grooves in a rhythm for a few seconds   (dancing: he dances along)
     lean_in        clearly closer to the camera than usual          (interested)
     lean_back      clearly further back than usual                  (relaxed, distant)
 
@@ -46,6 +47,16 @@ BITE_GAP_MS = 1500.0
 BITES_FOR_EATING = 3
 BITE_WINDOW_MS = 60000.0
 EATING_REFRACTORY_MS = 120000.0
+# Dancing: the torso (shoulder line) sways, bounces or rocks back and forth in a rhythm, with
+# enough movement, for a few seconds. Talking, nodding, a wave (one arm, the torso still) or a
+# shift in the chair do not repeat like that. Re-reported every DANCE_REFRACTORY_MS while it lasts,
+# so he keeps dancing along (his dance is 5.6 s long).
+DANCE_WINDOW_MS = 3000.0
+DANCE_MIN_SPAN_MS = 2400.0
+DANCE_REVERSALS = 4  # back-and-forth turns of the torso in the window (two full beats)
+DANCE_TORSO_SPEED = 0.45  # mean torso movement, shoulder widths per second
+DANCE_ARMS_SPEED = 1.2  # ...or less torso but busy arms (both) with a rhythmic torso
+DANCE_REFRACTORY_MS = 7000.0
 BASELINE_TAU_S = 12.0  # how quickly "your usual posture" adapts (only while calm)
 
 
@@ -81,6 +92,12 @@ class BodyLanguageAnalyzer:
         self._sh_hist: list[tuple[float, float]] = []  # (t, shoulders height) for shrugs
         self._bites: list[float] = []  # when a hand last came up to the mouth (eating)
         self._at_mouth_since: float | None = None
+        # dancing: recent (t, torso x, torso y, roll, left wrist, right wrist), in shoulder widths
+        self._groove: list[tuple[float, float, float, float, float, float, float, float]] = []
+        self._sway = ZigZag(min_swing=0.08, window_ms=DANCE_WINDOW_MS)
+        self._bounce = ZigZag(min_swing=0.06, window_ms=DANCE_WINDOW_MS)
+        self._rock = ZigZag(min_swing=5.0, window_ms=DANCE_WINDOW_MS)
+        self.dancing = False
         self._last_t: float | None = None
         self.posture: Posture = ABSENT
 
@@ -237,23 +254,65 @@ class BodyLanguageAnalyzer:
         if self._held("lean_back", lean_ratio < -0.16, t_ms):
             self._fire("lean_back", t_ms, min(1.0, -lean_ratio * 4), events)
 
+        # dancing: a rhythmic torso (sway, bounce or rock) with plenty of movement
+        clapping = t_ms - self._last_fired.get("clap", -1e12) < 2500.0  # clapping along is a clap
+        dancing = self._dance(t_ms, mx / base["sw"], my / base["sw"], roll,
+                              (lw.x - mx) / sw if vis(L_WR) else math.nan, (lw.y - my) / sw if vis(L_WR) else math.nan,
+                              (rw.x - mx) / sw if vis(R_WR) else math.nan, (rw.y - my) / sw if vis(R_WR) else math.nan)
+        self.dancing = dancing and not clapping
+        if (self.dancing and t_ms - self._last_fired.get("dancing", -1e12) >= DANCE_REFRACTORY_MS):
+            self._last_fired["dancing"] = t_ms
+            events.append(GestureEvent("dancing", 0.75, t_ms))
+
         # Learn the usual posture slowly, only while nothing special is going on.
-        calm = not (hands_up or on_head or on_face or crossed or slumped) and abs(sh_up) < 0.1
+        calm = (not (hands_up or on_head or on_face or crossed or slumped or self.dancing)
+                and abs(sh_up) < 0.1)
         if calm and dt > 0:
             a = 1 - math.exp(-dt / BASELINE_TAU_S)
             base["sw"] += (sw - base["sw"]) * a
             base["head_h"] += (head_h - base["head_h"]) * a
             base["my"] += (my - base["my"]) * a
 
-        label = ("hands up" if hands_up else "hands on head" if on_head
+        label = ("dancing" if self.dancing else "hands up" if hands_up else "hands on head" if on_head
                  else "hands on face" if on_face else "arms crossed" if crossed
                  else "slumped" if slumped else "leaning in" if lean_ratio > 0.16
                  else "leaning back" if lean_ratio < -0.16 else "upright")
         self.posture = Posture(True, lean, max(-1.0, min(1.0, roll / 15)), label)
         return events
 
+    def _dance(self, t_ms: float, x: float, y: float, roll: float,
+               lx: float, ly: float, rx: float, ry: float) -> bool:
+        """True while the torso moves back and forth in a rhythm, with enough energy."""
+        self._groove.append((t_ms, x, y, roll, lx, ly, rx, ry))
+        while self._groove and t_ms - self._groove[0][0] > DANCE_WINDOW_MS:
+            self._groove.pop(0)
+        turns = max(self._sway.update(t_ms, x), self._bounce.update(t_ms, y),
+                    self._rock.update(t_ms, roll))
+        g = self._groove
+        span = g[-1][0] - g[0][0]
+        if span < DANCE_MIN_SPAN_MS or turns < DANCE_REVERSALS:
+            return False
+        secs = span / 1000
+        steps = list(zip(g, g[1:], strict=False))
+        torso = sum(math.hypot(b[1] - a[1], b[2] - a[2]) + abs(b[3] - a[3]) / 60
+                    for a, b in steps) / secs
+
+        def arm(i: int) -> float:
+            d = [math.hypot(b[i] - a[i], b[i + 1] - a[i + 1]) for a, b in steps]
+            d = [v for v in d if not math.isnan(v)]
+            return sum(d) / secs if len(d) >= 0.6 * (len(g) - 1) else 0.0
+
+        arms = min(arm(4), arm(6))  # both arms: a wave moves only one
+        return torso >= DANCE_TORSO_SPEED or (
+            torso >= 0.5 * DANCE_TORSO_SPEED and arms >= DANCE_ARMS_SPEED)
+
     def _lost(self) -> None:
         self.posture = ABSENT
+        self._groove.clear()
+        self._sway.reset()
+        self._bounce.reset()
+        self._rock.reset()
+        self.dancing = False
         self._since.clear()
         self._active.clear()
         self._clap.reset()

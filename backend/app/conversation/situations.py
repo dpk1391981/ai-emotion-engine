@@ -48,6 +48,7 @@ SITUATIONS: dict[str, str] = {
     "thumbs_down": "The user gave a thumbs down. Kindly ask what went wrong and how you can help.",
     "hands_up": "The user threw their hands up, like celebrating. Celebrate with them and ask what the good news is.",
     "clap": "The user is clapping. Join in the happy mood, briefly.",
+    "dancing": "The user is dancing, and Arjun is dancing along with them. Cheer them on in a few words.",
     "hands_on_face": ("The user put their hands over their face. Gently ask if they're okay. "
                       + _GENTLE),
     "hands_on_head": "The user put their hands on their head, like 'oh no!'. Ask with concern what happened.",
@@ -89,7 +90,7 @@ NOTES: dict[str, str] = {
 
 # Gestures his body has already answered (a wave back, a namaste, a flying kiss): the voice
 # only adds words, so the same movement isn't made twice.
-_BODY_ANSWERED = ("wave", "namaste", "handshake", "flying_kiss", "thumbs_up", "clap", "hands_up")
+_BODY_ANSWERED = ("wave", "namaste", "handshake", "flying_kiss", "thumbs_up", "clap", "hands_up", "dancing")
 
 
 def situation_prompt(kind: str | None, fallback_text: str) -> str:

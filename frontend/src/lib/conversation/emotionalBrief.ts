@@ -57,7 +57,7 @@ const SIGNAL_TEXT: Record<string, string> = {
   voice_laughing: "laughed out loud", voice_soft: "spoke softly", voice_agitated: "sounded tense",
   eating: "seems to be eating or drinking", phone_call: "seems to be on the phone",
   talking_to_someone: "turned away and talked to someone else in the room (not to you)", yawn: "yawned",
-  flying_kiss: "blew you a flying kiss",
+  flying_kiss: "blew you a flying kiss", dancing: "is dancing (you are dancing along)",
 };
 const EXPRESSIONS = new Set(Object.keys(SHOWN));
 // Changes worth noticing out loud in the moment.
@@ -146,6 +146,7 @@ export function emotionalBrief({ expression: e, voice, ai, timeline, history }: 
   if (recently("talking_to_someone", 20000)) guide += " They were just talking to someone else in the room: don't answer what they said to that person; continue naturally, or softly ask if everything's okay.";
   if (recently("phone_call", 30000)) guide += " They may be on the phone: keep it very short and don't talk over them.";
   if (recently("eating", 120000)) guide += " They seem to be eating: keep it relaxed (a friendly word about the food fits).";
+  if (recently("dancing", 10000)) guide += " They are dancing and you are already dancing along with them: cheer them on, keep it fun and short (don't call perform for a dance).";
   if (recently("yawn", 30000)) guide += " They just yawned: they may be tired, so be gentle and maybe suggest some rest.";
   if (uniqueBody.length) guide += " Respond to their body language naturally too (a wave or namaste deserves a warm greeting back, a handshake a happy \"nice to meet you\", a nod is a yes, a head shake is a no).";
   lines.push(`How to respond now: answer what they said first, and let this shape your tone and words. ${guide}`);

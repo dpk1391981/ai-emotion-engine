@@ -1,7 +1,7 @@
 """Download a small labelled set of real face photos for checking expression accuracy.
 
 AffectNet-HQ (a Hugging Face copy, research use) through the public datasets-server API:
-30 photos for each of 7 expressions, resized to at most 640 px, into .run/face_eval/hq/<label>/.
+100 photos for each of 7 expressions (--per-class), resized to at most 640 px, into .run/face_eval/hq/<label>/.
 The photos stay on this computer and are never part of the app.
 
     backend/.venv/bin/python -I backend/tools/face_eval/fetch_faces.py [--per-class 30]
@@ -25,7 +25,7 @@ DATASET = "Toraneko125/affectnethq"
 NAMES = ["anger", "disgust", "fear", "happy", "neutral", "sad", "surprise"]
 API = "https://datasets-server.huggingface.co"
 # The /filter index does not cover every label; these row offsets lie inside the later labels.
-OFFSETS = {"sad": (21000, 22000, 23000), "surprise": (25000, 26000, 27000)}
+OFFSETS = {"sad": tuple(range(21000, 24400, 200)), "surprise": tuple(range(25000, 28400, 200))}
 
 
 def get(url: str) -> dict:
@@ -52,7 +52,7 @@ def save(row: dict, folder: Path) -> bool:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--per-class", type=int, default=30)
+    ap.add_argument("--per-class", type=int, default=100)
     n = ap.parse_args().per_class
     for label, name in enumerate(NAMES):
         folder = OUT / name
@@ -63,12 +63,12 @@ def main() -> None:
                 if got >= n:
                     break
                 q = urllib.parse.urlencode({"dataset": DATASET, "config": "default", "split": "train",
-                                            "offset": off, "length": 15})
+                                            "offset": off, "length": 100})
                 for r in get(f"{API}/rows?{q}").get("rows", []):
                     if got < n and r["row"]["label"] == label and not (folder / f"{r['row_idx']}.jpg").exists():
                         got += save(r, folder)
         off = 0
-        while got < n and off < 300 and name not in OFFSETS:
+        while got < n and off < 1000 and name not in OFFSETS:
             q = urllib.parse.urlencode({"dataset": DATASET, "config": "default", "split": "train",
                                         "where": f'"label"={label}', "offset": off, "length": 20})
             rows = get(f"{API}/filter?{q}").get("rows", [])
